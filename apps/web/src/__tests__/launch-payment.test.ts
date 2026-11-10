@@ -128,9 +128,17 @@ describe('RegisterPaymentModal — chave de idempotência', () => {
     return wrapper;
   };
 
+  /** Recebimento: o dono informa a data prevista e a data efetiva (nada vem preenchido). */
+  const fillDates = async (wrapper: Awaited<ReturnType<typeof mountModal>>) => {
+    const [expected, paid] = wrapper.findAll('input[type="date"]');
+    await expected!.setValue('2026-11-09');
+    await paid!.setValue('2026-11-10');
+  };
+
   const openAndConfirm = async (wrapper: Awaited<ReturnType<typeof mountModal>>) => {
     await wrapper.setProps({ open: true });
     await flushPromises();
+    await fillDates(wrapper);
     await wrapper.findAll('button').find((b) => b.text() === 'Confirmar')!.trigger('click');
     await flushPromises();
   };
@@ -157,9 +165,61 @@ describe('RegisterPaymentModal — chave de idempotência', () => {
 
     const [url, body] = post.mock.calls[0]!;
     expect(url).toBe('/receivables/r1/payments');
-    expect(body).toMatchObject({ amountCents: 5000, method: 'PIX', bankAccountId: 'b1' });
-    expect(body.paidAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(body).toMatchObject({
+      amountCents: 5000,
+      method: 'PIX',
+      bankAccountId: 'b1',
+      expectedDate: '2026-11-09',
+      paidAt: '2026-11-10',
+    });
     expect(wrapper.emitted('saved')).toHaveLength(1);
+  });
+
+  it('as datas começam VAZIAS: quem define é o dono (nada é preenchido automaticamente)', async () => {
+    const wrapper = await mountModal();
+    await wrapper.setProps({ open: true });
+    await flushPromises();
+    const dates = wrapper.findAll('input[type="date"]');
+    expect(dates).toHaveLength(2);
+    expect((dates[0]!.element as HTMLInputElement).value).toBe('');
+    expect((dates[1]!.element as HTMLInputElement).value).toBe('');
+    expect(wrapper.text()).toContain('Data prevista (vencimento)');
+    expect(wrapper.text()).toContain('Data do pagamento');
+  });
+
+  it('sem informar as datas, a baixa não é enviada e os campos acusam o que falta', async () => {
+    const wrapper = await mountModal();
+    await wrapper.setProps({ open: true });
+    await flushPromises();
+    await wrapper.findAll('button').find((b) => b.text() === 'Confirmar')!.trigger('click');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Informe a data prevista');
+    expect(wrapper.text()).toContain('Informe a data em que o pagamento foi feito');
+  });
+
+  it('só a data prevista informada também não envia', async () => {
+    const wrapper = await mountModal();
+    await wrapper.setProps({ open: true });
+    await flushPromises();
+    await wrapper.findAll('input[type="date"]')[0]!.setValue('2026-11-09');
+    await wrapper.findAll('button').find((b) => b.text() === 'Confirmar')!.trigger('click');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Informe a data em que o pagamento foi feito');
+    expect(wrapper.text()).not.toContain('Informe a data prevista');
+  });
+
+  it('conta a pagar continua com apenas uma data (a do pagamento)', async () => {
+    get.mockResolvedValue({ data: [bank] });
+    const wrapper = mount(RegisterPaymentModal, {
+      props: { open: false, kind: 'payable', target: { id: 'p1', description: 'x', remainingCents: 5000 } },
+      global: { stubs },
+    });
+    await wrapper.setProps({ open: true });
+    await flushPromises();
+    expect(wrapper.findAll('input[type="date"]')).toHaveLength(1);
+    expect(wrapper.text()).not.toContain('Data prevista');
   });
 
   it('sem conta bancária ativa não envia nada', async () => {

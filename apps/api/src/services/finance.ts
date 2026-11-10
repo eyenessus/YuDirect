@@ -323,6 +323,8 @@ export interface RegisterPaymentInput {
   sourceId: ObjectId;
   amountCents: number;
   paidAt: IsoDate;
+  /** Data prevista (vencimento) informada pelo dono (baixa de recebimento). */
+  expectedDate?: IsoDate | null;
   method: PaymentMethod;
   bankAccountId: ObjectId;
   notes?: string | null;
@@ -397,6 +399,7 @@ export async function registerReceivablePayment(
         sourceId: receivable._id,
         amountCents: input.amountCents,
         paidAt: input.paidAt,
+        expectedDate: input.expectedDate ?? null,
         method: input.method,
         bankAccountId: input.bankAccountId,
         transactionId,

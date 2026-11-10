@@ -38,6 +38,7 @@ const toasts = useToastStore();
 const accounts = ref<BankAccount[]>([]);
 const form = reactive({
   amountCents: 0,
+  expectedDate: '',
   paidAt: businessDate(),
   method: 'PIX',
   bankAccountId: '',
@@ -58,7 +59,10 @@ watch(
     errors.value = {};
     attemptKey.value = `${props.kind}-${props.target.id}-${crypto.randomUUID()}`;
     form.amountCents = props.suggestedAmountCents ?? props.target.remainingCents;
-    form.paidAt = businessDate();
+    // Recebimento: o DONO informa a data prevista e a data efetiva (sem preenchimento automático).
+    // Contas a pagar mantêm a data de hoje como sugestão.
+    form.expectedDate = '';
+    form.paidAt = props.kind === 'receivable' ? '' : businessDate();
     form.method = 'PIX';
     form.notes = '';
     const res = await api.get<{ data: BankAccount[] }>('/bank-accounts');
@@ -74,6 +78,15 @@ async function submit() {
     return;
   }
   errors.value = {};
+  if (props.kind === 'receivable') {
+    const missing: Record<string, string> = {};
+    if (!form.expectedDate) missing.expectedDate = 'Informe a data prevista (vencimento)';
+    if (!form.paidAt) missing.paidAt = 'Informe a data em que o pagamento foi feito';
+    if (Object.keys(missing).length > 0) {
+      errors.value = missing;
+      return;
+    }
+  }
   saving.value = true;
   try {
     await api.post(
@@ -81,6 +94,7 @@ async function submit() {
       {
         amountCents: form.amountCents,
         paidAt: form.paidAt,
+        expectedDate: props.kind === 'receivable' ? form.expectedDate : undefined,
         method: form.method,
         bankAccountId: form.bankAccountId,
         notes: form.notes || undefined,
@@ -135,8 +149,29 @@ async function submit() {
         <CurrencyInput :id="field.id" v-model="form.amountCents" :invalid="field.invalid" />
       </FormField>
 
+      <div v-if="kind === 'receivable'" class="grid gap-5 sm:grid-cols-2">
+        <FormField
+          v-slot="field"
+          label="Data prevista (vencimento)"
+          required
+          hint="Quando o pagamento era esperado."
+          :error="errors.expectedDate"
+        >
+          <AppInput :id="field.id" v-model="form.expectedDate" type="date" :invalid="field.invalid" />
+        </FormField>
+        <FormField
+          v-slot="field"
+          label="Data do pagamento"
+          required
+          hint="Quando o motorista de fato pagou (não pode ser futura)."
+          :error="errors.paidAt"
+        >
+          <AppInput :id="field.id" v-model="form.paidAt" type="date" :invalid="field.invalid" />
+        </FormField>
+      </div>
+
       <div class="grid gap-5 sm:grid-cols-2">
-        <FormField v-slot="field" label="Data" required :error="errors.paidAt">
+        <FormField v-if="kind === 'payable'" v-slot="field" label="Data" required :error="errors.paidAt">
           <AppInput :id="field.id" v-model="form.paidAt" type="date" />
         </FormField>
         <FormField v-slot="field" label="Método" required :error="errors.method">

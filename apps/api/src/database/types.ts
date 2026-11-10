@@ -514,6 +514,8 @@ export interface PaymentDoc extends Tenant {
   reversedAt?: Date | null;
   reversedReason?: string | null;
   reversalTransactionId?: ObjectId | null;
+  /** Data prevista (vencimento) informada pelo dono na baixa; o atraso = paidAt − expectedDate. */
+  expectedDate?: IsoDate | null;
 }
 
 export interface NotificationDoc extends Tenant {

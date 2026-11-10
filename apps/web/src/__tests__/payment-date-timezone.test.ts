@@ -29,7 +29,8 @@ const AppModalStub = defineComponent({
  * Regressão (auditoria): o modal usava `new Date().toISOString()` (UTC). Depois das 21h em
  * São Paulo isso já é "amanhã" e a API rejeita pagamento com data futura.
  */
-describe('data padrão da baixa respeita o fuso de negócio (America/Sao_Paulo)', () => {
+// Recebimentos não têm data padrão (o dono informa); a sugestão de "hoje" existe só em contas a pagar.
+describe('data padrão da baixa de conta a pagar respeita o fuso de negócio (America/Sao_Paulo)', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     get.mockReset();
@@ -44,7 +45,7 @@ describe('data padrão da baixa respeita o fuso de negócio (America/Sao_Paulo)'
 
   const pay = async () => {
     const wrapper = mount(RegisterPaymentModal, {
-      props: { open: false, kind: 'receivable', target: { id: 'r1', description: 'x', remainingCents: 5000 } },
+      props: { open: false, kind: 'payable', target: { id: 'p1', description: 'x', remainingCents: 5000 } },
       global: { stubs: { AppModal: AppModalStub } },
     });
     await wrapper.setProps({ open: true });

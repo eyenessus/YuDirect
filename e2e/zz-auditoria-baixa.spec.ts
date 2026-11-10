@@ -29,6 +29,12 @@ const scheduleOf = async (page: Page, rentalId: string) =>
     totals: { paidCents: number; remainingCents: number };
   };
 
+/** O dono informa a data prevista e a data do pagamento (nada vem preenchido). */
+async function fillPaymentDates(page: Page) {
+  await page.getByLabel(/Data prevista/).fill(today);
+  await page.getByLabel(/Data do pagamento/).fill(today);
+}
+
 async function openPaymentDialog(page: Page, rentalNumber: string) {
   await page.goto('/dashboard/rentals');
   await page.getByRole('button', { name: `Ações da locação ${rentalNumber}` }).click();
@@ -56,6 +62,7 @@ test.describe('baixa semanal pela interface', () => {
     await openPaymentDialog(page, 'LOC-2026-007');
     await page.getByRole('button', { name: `Dar baixa na semana ${firstOpen.number}` }).click();
     await expect(page.getByText('Registrar recebimento')).toBeVisible();
+    await fillPaymentDates(page);
     await page.getByRole('button', { name: 'Confirmar' }).click();
     await expect(page.getByText('Recebimento registrado')).toBeVisible();
 
@@ -75,6 +82,7 @@ test.describe('baixa semanal pela interface', () => {
     await openPaymentDialog(page, 'LOC-2026-006');
     await page.getByRole('button', { name: `Dar baixa na semana ${firstOpen.number}` }).click();
     await expect(page.getByText('Registrar recebimento')).toBeVisible();
+    await fillPaymentDates(page);
     await page.getByRole('button', { name: 'Confirmar' }).dblclick();
     await expect(page.getByText('Recebimento registrado').first()).toBeVisible();
 
@@ -91,6 +99,7 @@ test.describe('baixa semanal pela interface', () => {
     await expect(page.getByText('Registrar recebimento')).toBeVisible();
     const value = page.getByLabel(/Valor recebido/);
     await value.fill(String(before.totals.remainingCents + 100)); // +R$ 1,00 acima do saldo
+    await fillPaymentDates(page);
     await page.getByRole('button', { name: 'Confirmar' }).click();
     await expect(page.getByText(/não pode ser maior que o saldo/i)).toBeVisible();
 

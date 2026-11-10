@@ -42,6 +42,11 @@ test('da lista de locações ao motorista: o botão Lançar pagamento mostra só
   // 3) dar baixa na primeira semana em aberto persiste e atualiza o cronograma
   await page.getByRole('button', { name: `Dar baixa na semana ${firstOpen.number}` }).click();
   await expect(page.getByText('Registrar recebimento')).toBeVisible();
+  const todaySp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  await expect(page.getByLabel(/Data prevista/)).toHaveValue(''); // nada vem preenchido: o dono define
+  await expect(page.getByLabel(/Data do pagamento/)).toHaveValue('');
+  await page.getByLabel(/Data prevista/).fill(todaySp);
+  await page.getByLabel(/Data do pagamento/).fill(todaySp);
   await page.getByRole('button', { name: 'Confirmar' }).click();
   await expect(page.getByText('Recebimento registrado')).toBeVisible();
 

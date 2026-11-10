@@ -227,6 +227,9 @@ export const receivableListQuerySchema = z.object({
 
 export const registerPaymentSchema = z.object({
   amountCents: amountCentsSchema.refine((v) => v > 0, 'Informe um valor maior que zero'),
+  /** Data prevista (vencimento) informada pelo dono; o atraso é calculado entre ela e `paidAt`. */
+  expectedDate: isoDateSchema.optional(),
+  /** Data efetiva em que o pagamento foi realizado. */
   paidAt: isoDateSchema,
   method: paymentMethodSchema,
   bankAccountId: objectIdSchema,

@@ -173,6 +173,9 @@ describe('RegisterPaymentModal — valor sugerido', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Valor acumulado até a semana 3');
 
+    const [expected, paid] = wrapper.findAll('input[type="date"]');
+    await expected!.setValue('2026-11-09');
+    await paid!.setValue('2026-11-10');
     await wrapper.findAll('button').find((b) => b.text() === 'Confirmar')!.trigger('click');
     await flushPromises();
     expect(post.mock.calls[0]![1].amountCents).toBe(120000);

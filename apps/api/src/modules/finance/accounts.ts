@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { ObjectId } from 'mongodb';
 import {
   businessDate,
+  diffDaysIso,
   expenseCategoryCreateSchema,
   payableCreateSchema,
   payableListQuerySchema,
@@ -663,6 +664,9 @@ export async function registerAccountRoutes(app: FastifyInstance): Promise<void>
           id: p._id.toHexString(),
           amountCents: p.amountCents,
           paidAt: p.paidAt,
+          expectedDate: p.expectedDate ?? null,
+          // dias de atraso = data efetiva − data prevista (0 se pagou em dia ou antes)
+          daysLate: p.expectedDate ? Math.max(diffDaysIso(p.paidAt, p.expectedDate), 0) : null,
           method: p.method,
           bankAccountId: p.bankAccountId?.toHexString() ?? null,
           createdAt: p.createdAt.toISOString(),
@@ -690,6 +694,7 @@ export async function registerAccountRoutes(app: FastifyInstance): Promise<void>
         sourceId: id,
         amountCents: body.amountCents,
         paidAt: body.paidAt,
+        expectedDate: body.expectedDate ?? null,
         method: body.method,
         bankAccountId: toObjectId(body.bankAccountId, 'bankAccountId'),
         notes: body.notes ?? null,
