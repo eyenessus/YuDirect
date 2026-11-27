@@ -29,6 +29,7 @@ const form = reactive({
 const errors = ref<Record<string, string>>({});
 const saving = ref(false);
 const manualLink = ref<string | null>(null);
+const manualReason = ref<string | null>(null);
 
 watch(
   () => props.open,
@@ -40,6 +41,7 @@ watch(
     form.scheduledAt = new Date().toISOString().slice(0, 10);
     errors.value = {};
     manualLink.value = null;
+    manualReason.value = null;
   },
 );
 
@@ -62,9 +64,15 @@ async function submit() {
     if (delivery?.status === 'SENT') {
       toasts.success('Vistoria solicitada', `Link enviado por ${delivery.channel === 'EMAIL' ? 'e-mail' : 'WhatsApp'}.`);
       emit('close');
+    } else if (delivery?.status === 'PENDING') {
+      // Coleta guiada pelo WhatsApp: o envio é agendado e sai pelo job (idempotente).
+      // Não é falha — não oferecemos o link manual, para não duplicar a mensagem.
+      toasts.success('Vistoria solicitada', delivery.message ?? 'O envio pelo WhatsApp foi agendado.');
+      emit('close');
     } else {
       // Nenhum provedor confirmou a entrega: oferecemos o link manual.
       manualLink.value = delivery?.manualLink ?? res.link;
+      manualReason.value = delivery?.message ?? null;
       toasts.warning(
         'Vistoria criada, mas não enviada automaticamente',
         delivery?.message ?? 'Envie o link manualmente ao responsável.',
@@ -114,8 +122,9 @@ async function copyLink() {
       <div class="rounded-card border border-[rgb(var(--c-warning)/0.3)] bg-[rgb(var(--c-warning)/0.08)] p-4">
         <p class="text-[15px] font-semibold text-ink">Envio automático indisponível</p>
         <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">
-          A vistoria foi criada, mas nenhum provedor confirmou a entrega. Compartilhe o link abaixo com o
-          responsável.
+          A vistoria foi criada, mas nenhum provedor confirmou a entrega.
+          <span v-if="manualReason" data-testid="manual-reason">Motivo: {{ manualReason }}</span>
+          Compartilhe o link abaixo com o responsável.
         </p>
       </div>
       <div class="flex gap-2">
