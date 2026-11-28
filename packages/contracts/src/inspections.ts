@@ -147,6 +147,8 @@ export const inspectionVehicleCardSchema = z.object({
     photoUrl: z.string().nullable(),
   }),
   driverName: z.string().nullable(),
+  /** Telefone do motorista da locação ativa (pré-preenche o modal de solicitação). */
+  driverPhone: z.string().nullable(),
   lastInspectionAt: isoDateSchema.nullable(),
   nextInspectionAt: isoDateSchema.nullable(),
   onSchedule: z.boolean(),
