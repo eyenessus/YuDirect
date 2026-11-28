@@ -329,6 +329,7 @@ export async function registerInspectionRoutes(app: FastifyInstance): Promise<vo
               : null,
           },
           driverName: driver?.fullName ?? null,
+          driverPhone: driver?.phone ?? null,
           lastInspectionAt,
           nextInspectionAt,
           onSchedule,
@@ -371,6 +372,12 @@ export async function registerInspectionRoutes(app: FastifyInstance): Promise<vo
       const pending = docs.filter((d) => d.status === 'PENDING' || d.status === 'SUBMITTED');
       const nextDue = pending.map((d) => d.dueDate).sort()[0] ?? null;
 
+      // Motorista da locação ativa: pré-preenche o modal de solicitação de vistoria.
+      const activeRental = await ctx.mongo.collections.rentals.findOne({ organizationId, vehicleId, status: 'ACTIVE' });
+      const activeDriver = activeRental
+        ? await ctx.mongo.collections.drivers.findOne({ _id: activeRental.driverId, organizationId })
+        : null;
+
       return {
         vehicle: {
           id: vehicle._id.toHexString(),
@@ -380,6 +387,7 @@ export async function registerInspectionRoutes(app: FastifyInstance): Promise<vo
           year: vehicle.year,
         },
         onSchedule: !nextDue || diffDaysIso(nextDue, today) >= 0,
+        driver: activeDriver ? { name: activeDriver.fullName, phone: activeDriver.phone } : null,
         data: await toInspectionDTOs(ctx, organizationId, docs),
       };
     },

@@ -147,6 +147,7 @@ onMounted(load);
           : null
       "
       :default-responsible="requestTarget?.driverName ?? null"
+      :default-phone="requestTarget?.driverPhone ?? null"
       @close="requestTarget = null"
       @created="load"
     />

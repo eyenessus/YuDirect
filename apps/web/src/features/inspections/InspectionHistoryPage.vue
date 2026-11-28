@@ -43,6 +43,7 @@ import { statusTone } from '@/lib/status';
 interface HistoryResponse {
   vehicle: { id: string; plate: string; brand: string; model: string; year: number | null };
   onSchedule: boolean;
+  driver: { name: string; phone: string } | null;
   data: Inspection[];
 }
 
@@ -565,6 +566,8 @@ onMounted(load);
     <RequestInspectionModal
       :open="requestOpen"
       :vehicle="history?.vehicle ?? null"
+      :default-responsible="history?.driver?.name ?? null"
+      :default-phone="history?.driver?.phone ?? null"
       @close="requestOpen = false"
       @created="load"
     />
