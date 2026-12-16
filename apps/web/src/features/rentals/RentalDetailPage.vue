@@ -10,6 +10,11 @@ import {
   rentalTypeLabels,
   type Rental,
 } from '@yudirect/contracts';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppInput from '@/components/ui/AppInput.vue';
+import AppModal from '@/components/ui/AppModal.vue';
+import AppTextarea from '@/components/ui/AppTextarea.vue';
+import FormField from '@/components/ui/FormField.vue';
 import PageHeader from '@/components/layout/PageHeader.vue';
 import AppSkeleton from '@/components/ui/AppSkeleton.vue';
 import AppTabs, { type TabItem } from '@/components/ui/AppTabs.vue';
@@ -17,7 +22,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue';
 import RentalPaymentsTab from './RentalPaymentsTab.vue';
 import FinesPanel from '@/features/fines/FinesPanel.vue';
 import RentalOperationsTab from './RentalOperationsTab.vue';
-import { api } from '@/lib/api';
+import { api, ApiRequestError } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { useToastStore } from '@/stores/ui';
 import { statusTone } from '@/lib/status';
@@ -51,6 +56,46 @@ watch(tab, (key) => {
 });
 const activeTab = computed(() => (tabs.value.some((t) => t.key === tab.value) ? tab.value : 'details'));
 
+/** Encerramento do contrato: único caminho para liberar motorista e veículo quando já há recebimentos. */
+const closeOpen = ref(false);
+const closing = ref(false);
+const closeDate = ref('');
+const closeNotes = ref('');
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const canClose = computed(() => rental.value?.status === 'ACTIVE' && auth.allows('rentals', 'update'));
+/** Recria a aba aberta depois do encerramento, para as contas não ficarem desatualizadas. */
+const reloadKey = ref(0);
+
+function openClose() {
+  closeDate.value = today();
+  closeNotes.value = '';
+  closeOpen.value = true;
+}
+
+async function closeRental() {
+  if (!rental.value || !closeDate.value || closing.value) return;
+  closing.value = true;
+  try {
+    await api.post(`/rentals/${rental.value.id}/close`, {
+      endDate: closeDate.value,
+      notes: closeNotes.value.trim() || undefined,
+    });
+  } catch (error) {
+    toasts.error('Não foi possível encerrar', error instanceof ApiRequestError ? error.message : undefined);
+    closing.value = false;
+    return;
+  }
+  toasts.success('Locação encerrada');
+  closeOpen.value = false;
+  closing.value = false;
+  try {
+    rental.value = await api.get<Rental>(`/rentals/${route.params.id}`);
+    reloadKey.value += 1;
+  } catch {
+    toasts.error('Recarregue a página para ver a situação atualizada');
+  }
+}
+
 onMounted(async () => {
   try {
     rental.value = await api.get<Rental>(`/rentals/${route.params.id}`);
@@ -76,14 +121,15 @@ onMounted(async () => {
       >
         <template #actions>
           <StatusBadge :label="rentalStatusLabels[rental.status]" :tone="statusTone.rental[rental.status]" :solid="false" />
+          <AppButton v-if="canClose" variant="danger-outline" @click="openClose">Encerrar locação</AppButton>
         </template>
       </PageHeader>
 
       <AppTabs v-model="tab" :items="tabs" />
 
-      <RentalPaymentsTab v-if="activeTab === 'payments'" :rental-id="rental.id" />
-      <FinesPanel v-else-if="activeTab === 'fines'" :rental-id="rental.id" title="Multas desta locação" />
-      <RentalOperationsTab v-else-if="activeTab === 'operations'" :rental-id="rental.id" :rental-number="rental.rentalNumber" />
+      <RentalPaymentsTab v-if="activeTab === 'payments'" :key="reloadKey" :rental-id="rental.id" />
+      <FinesPanel v-else-if="activeTab === 'fines'" :key="reloadKey" :rental-id="rental.id" title="Multas desta locação" />
+      <RentalOperationsTab v-else-if="activeTab === 'operations'" :key="reloadKey" :rental-id="rental.id" :rental-number="rental.rentalNumber" />
 
       <div v-else class="grid gap-6 xl:grid-cols-2">
         <section class="fo-card p-7">
@@ -181,6 +227,27 @@ onMounted(async () => {
           </dl>
         </section>
       </div>
+
+      <AppModal
+        :open="closeOpen"
+        title="Encerrar locação"
+        description="A cobrança do contrato passa a valer só até a data informada, o motorista fica livre e o veículo volta a ficar disponível. Pagamentos e histórico são preservados. Não dá para reabrir a locação."
+        size="sm"
+        @close="closeOpen = false"
+      >
+        <div class="space-y-4">
+          <FormField v-slot="{ id }" label="Data de encerramento" required>
+            <AppInput :id="id" v-model="closeDate" type="date" :min="rental.startDate" :max="today()" />
+          </FormField>
+          <FormField v-slot="{ id }" label="Observação">
+            <AppTextarea :id="id" v-model="closeNotes" :rows="3" :maxlength="1000" />
+          </FormField>
+        </div>
+        <template #footer>
+          <AppButton variant="secondary" :disabled="closing" @click="closeOpen = false">Cancelar</AppButton>
+          <AppButton variant="danger" :loading="closing" :disabled="!closeDate" @click="closeRental">Encerrar locação</AppButton>
+        </template>
+      </AppModal>
     </template>
   </div>
 </template>
