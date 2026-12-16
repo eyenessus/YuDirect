@@ -4,11 +4,12 @@ import { createPinia, setActivePinia } from 'pinia';
 import type { MeResponse } from '@yudirect/contracts';
 
 const get = vi.fn();
+const post = vi.fn();
 const push = vi.fn();
 const replace = vi.fn();
 const route = vi.hoisted(() => ({ params: { id: 'r1' } as Record<string, string>, query: {} as Record<string, string> }));
 
-vi.mock('@/lib/api', () => ({ api: { get: (...a: unknown[]) => get(...a) }, ApiRequestError: class extends Error {} }));
+vi.mock('@/lib/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) }, ApiRequestError: class extends Error {} }));
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push, replace, back: vi.fn() }),
   useRoute: () => route,
@@ -54,7 +55,7 @@ const mountPage = async () => {
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  [get, push, replace].forEach((f) => f.mockReset());
+  [get, post, push, replace].forEach((f) => f.mockReset());
   route.query = {};
 });
 
@@ -108,6 +109,37 @@ describe('página da locação', () => {
     expect(w.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Detalhes', 'Contrato, km e caução']);
     expect(w.find('[data-stub="pagamentos"]').exists()).toBe(false);
     expect(w.text()).toContain('Contrato e observações');
+  });
+
+  it('encerrar locação envia data e observação e atualiza a situação', async () => {
+    useAuthStore().me = me({}, 'OWNER');
+    const w = await mountPage();
+    await w.findAll('button').find((b) => b.text() === 'Encerrar locação')!.trigger('click');
+
+    const date = document.querySelector<HTMLInputElement>('[role="dialog"] input[type="date"]')!;
+    date.value = '2026-09-01';
+    date.dispatchEvent(new Event('input'));
+    const notes = document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')!;
+    notes.value = ' Carro devolvido ';
+    notes.dispatchEvent(new Event('input'));
+    await flushPromises();
+
+    get.mockResolvedValue({ ...rental, status: 'FINISHED' });
+    post.mockResolvedValue({ ok: true });
+    [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+      .find((b) => b.textContent?.trim() === 'Encerrar locação')!
+      .click();
+    await flushPromises();
+
+    expect(post).toHaveBeenCalledWith('/rentals/r1/close', { endDate: '2026-09-01', notes: 'Carro devolvido' });
+    expect(w.findAll('button').some((b) => b.text() === 'Encerrar locação')).toBe(false);
+    w.unmount();
+  });
+
+  it('sem permissão de alterar locações não há botão de encerrar', async () => {
+    useAuthStore().me = me({ rentals: ['read'] });
+    const w = await mountPage();
+    expect(w.text()).not.toContain('Encerrar locação');
   });
 
   it('locação inexistente volta para a lista de locações', async () => {
